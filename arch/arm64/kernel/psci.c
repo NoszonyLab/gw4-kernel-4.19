@@ -27,7 +27,10 @@
 #include <asm/compiler.h>
 #include <asm/cpu_ops.h>
 #include <asm/errno.h>
+#include <asm/mmu_context.h>
 #include <asm/smp_plat.h>
+
+#include "cpu-reset.h"
 
 static int __init cpu_psci_cpu_init(unsigned int cpu)
 {
@@ -44,10 +47,59 @@ static int __init cpu_psci_cpu_prepare(unsigned int cpu)
 	return 0;
 }
 
+#ifdef CONFIG_HOTPLUG_CPU
+/*
+ * With bootloader rev2 (R870XXS2JZG3) PSCI CPU_OFF returns PSCI_SUCCESS
+ * instead of powering the core down, while AFFINITY_INFO already reports
+ * it as off; a later CPU_ON then does not start it either. Such a core
+ * parks in cpu_psci_cpu_die() and is released from here; it then restarts
+ * through secondary_entry with the MMU off, like a core started by CPU_ON.
+ * If a parked core does not answer (it lost power, e.g. in system
+ * suspend), CPU_ON is used.
+ */
+static unsigned long psci_parked[NR_CPUS];
+static unsigned long psci_release[NR_CPUS];
+
+static bool cpu_psci_release_parked(unsigned int cpu)
+{
+	int i;
+
+	if (!READ_ONCE(psci_parked[cpu]))
+		return false;
+
+	WRITE_ONCE(psci_release[cpu], 1);
+	dsb(sy);
+	/* a pending interrupt ends WFI even with interrupts masked */
+	smp_send_reschedule(cpu);
+
+	/* the parked core clears psci_parked[] before it restarts */
+	for (i = 0; i < 1000; i++) {
+		if (!READ_ONCE(psci_parked[cpu]))
+			return true;
+		udelay(10);
+	}
+
+	WRITE_ONCE(psci_release[cpu], 0);
+	WRITE_ONCE(psci_parked[cpu], 0);
+	pr_info("CPU%d: parked core did not answer, using CPU_ON\n", cpu);
+	return false;
+}
+#else
+static bool cpu_psci_release_parked(unsigned int cpu)
+{
+	return false;
+}
+#endif
+
 static int cpu_psci_cpu_boot(unsigned int cpu)
 {
-	int err = psci_ops.cpu_on(cpu_logical_map(cpu),
-				  __pa_function(secondary_entry));
+	int err;
+
+	if (cpu_psci_release_parked(cpu))
+		return 0;
+
+	err = psci_ops.cpu_on(cpu_logical_map(cpu),
+			      __pa_function(secondary_entry));
 	if (err)
 		pr_err("failed to boot CPU%d (%d)\n", cpu, err);
 
@@ -70,6 +122,7 @@ static int cpu_psci_cpu_disable(unsigned int cpu)
 
 static void cpu_psci_cpu_die(unsigned int cpu)
 {
+	int ret;
 	/*
 	 * There are no known implementations of PSCI actually using the
 	 * power state field, pass a sensible default for now.
@@ -77,7 +130,19 @@ static void cpu_psci_cpu_die(unsigned int cpu)
 	u32 state = PSCI_POWER_STATE_TYPE_POWER_DOWN <<
 		    PSCI_0_2_POWER_STATE_TYPE_SHIFT;
 
-	psci_ops.cpu_off(state);
+	ret = psci_ops.cpu_off(state);
+
+	/* see cpu_psci_release_parked() */
+	if (ret == 0) {
+		WRITE_ONCE(psci_parked[cpu], 1);
+		dsb(sy);
+		while (!READ_ONCE(psci_release[cpu]))
+			wfi();
+		WRITE_ONCE(psci_release[cpu], 0);
+		WRITE_ONCE(psci_parked[cpu], 0);
+		dsb(sy);
+		cpu_soft_restart(__pa_function(secondary_entry), 0, 0, 0);
+	}
 }
 
 static int cpu_psci_cpu_kill(unsigned int cpu)
