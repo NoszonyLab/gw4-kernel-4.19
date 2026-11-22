@@ -409,10 +409,17 @@ void enable_power_mode(int cpu, int type)
 	spin_unlock(&cpupm_lock);
 }
 
-/* get sleep length of given cpu from tickless framework */
+/*
+ * get sleep length of given cpu from tickless framework
+ *
+ * This runs in the idle path, including suspend-to-idle, where
+ * timekeeping is suspended and ktime_get() warns on every call. The fast
+ * monotonic clock is safe there.
+ */
 static s64 get_sleep_length(int cpu)
 {
-	return ktime_to_us(ktime_sub(*(get_next_event_cpu(cpu)), ktime_get()));
+	return ktime_to_us(ktime_sub(*(get_next_event_cpu(cpu)),
+				     ns_to_ktime(ktime_get_mono_fast_ns())));
 }
 
 static int cpus_busy(int target_residency, const struct cpumask *cpus)
