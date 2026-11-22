@@ -3181,9 +3181,16 @@ int panel_drv_set_gpios(struct panel_device *panel)
 		 */
 		panel_info("ub connected\n");
 		panel->state.connect_panel = PANEL_CONNECT;
-		panel_set_cur_state(panel, PANEL_STATE_NORMAL);
+		/*
+		 * Do not trust the panel state left by the bootloader: the rev2
+		 * bootloader (R870XXS2JZG3) hands over a panel in sleep-in with
+		 * TE off, so the kernel never gets a vsync. Mark the panel as
+		 * powered but not initialized, so the first sleep-out runs the
+		 * full init sequence (TE on, sleep out, display on).
+		 */
+		panel_set_cur_state(panel, PANEL_STATE_ON);
 		panel->state.power = PANEL_POWER_ON;
-		panel->state.disp_on = PANEL_DISPLAY_ON;
+		panel->state.disp_on = PANEL_DISPLAY_OFF;
 		gpio_direction_output(gpio[PANEL_GPIO_RESET].num, 1);
 	} else {
 		panel_info("ub disconnected\n");
