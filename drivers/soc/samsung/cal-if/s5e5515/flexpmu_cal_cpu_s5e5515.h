@@ -8,14 +8,14 @@ unsigned int cpu_inform_list_size = ARRAY_SIZE(pmucal_cpuinform_list);
 struct pmucal_seq core00_on[] = {
 	PMUCAL_SEQ_DESC(PMUCAL_WRITE, "GRP2_INTR_BID_ENABLE", 0x12870000, 0x0200, (0x1 << 0), (0x0 << 0), 0, 0, 0xffffffff, 0),
 	PMUCAL_SEQ_DESC(PMUCAL_CLEAR_PEND, "GRP2_INTR_BID_CLEAR", 0x12870000, 0x020c, (0x1 << 0), (0x1 << 0), 0x12870000, 0x0208, (0x1 << 0), (0x1 << 0) | (0x1 << 0)),
-	PMUCAL_SEQ_DESC(PMUCAL_WRITE, "CLUSTER0_CPU0_INT_EN", 0x12860000, 0x1044, (0x1 << 3), (0x0 << 3), 0, 0, 0xffffffff, 0),
+//	PMUCAL_SEQ_DESC(PMUCAL_WRITE, "CLUSTER0_CPU0_INT_EN", 0x12860000, 0x1044, (0x1 << 3), (0x0 << 3), 0, 0, 0xffffffff, 0),
 };
 
 struct pmucal_seq core00_off[] = {
 	PMUCAL_SEQ_DESC(PMUCAL_WRITE, "GRP2_INTR_BID_ENABLE", 0x12870000, 0x0200, (0x1 << 0), (0x1 << 0), 0, 0, 0xffffffff, 0),
 	PMUCAL_SEQ_DESC(PMUCAL_CLEAR_PEND, "GRP1_INTR_BID_CLEAR", 0x12870000, 0x010c, (0x1 << 0), (0x1 << 0), 0x12870000, 0x0108, (0x1 << 0), (0x1 << 0) | (0x1 << 0)),
 	PMUCAL_SEQ_DESC(PMUCAL_CLEAR_PEND, "GRP1_INTR_BID_CLEAR", 0x12870000, 0x010c, (0x1 << 8), (0x1 << 8), 0x12870000, 0x0108, (0x1 << 8), (0x1 << 8) | (0x1 << 8)),
-	PMUCAL_SEQ_DESC(PMUCAL_WRITE, "CLUSTER0_CPU0_INT_EN", 0x12860000, 0x1044, (0x1 << 3), (0x1 << 3), 0, 0, 0xffffffff, 0),
+//	PMUCAL_SEQ_DESC(PMUCAL_WRITE, "CLUSTER0_CPU0_INT_EN", 0x12860000, 0x1044, (0x1 << 3), (0x1 << 3), 0, 0, 0xffffffff, 0),
 };
 
 struct pmucal_seq core00_status[] = {
@@ -25,14 +25,14 @@ struct pmucal_seq core00_status[] = {
 struct pmucal_seq core01_on[] = {
 	PMUCAL_SEQ_DESC(PMUCAL_WRITE, "GRP2_INTR_BID_ENABLE", 0x12870000, 0x0200, (0x1 << 1), (0x0 << 1), 0, 0, 0xffffffff, 0),
 	PMUCAL_SEQ_DESC(PMUCAL_CLEAR_PEND, "GRP2_INTR_BID_CLEAR", 0x12870000, 0x020c, (0x1 << 1), (0x1 << 1), 0x12870000, 0x0208, (0x1 << 1), (0x1 << 1) | (0x1 << 1)),
-	PMUCAL_SEQ_DESC(PMUCAL_WRITE, "CLUSTER0_CPU1_INT_EN", 0x12860000, 0x10c4, (0x1 << 3), (0x0 << 3), 0, 0, 0xffffffff, 0),
+//	PMUCAL_SEQ_DESC(PMUCAL_WRITE, "CLUSTER0_CPU1_INT_EN", 0x12860000, 0x10c4, (0x1 << 3), (0x0 << 3), 0, 0, 0xffffffff, 0),
 };
 
 struct pmucal_seq core01_off[] = {
 	PMUCAL_SEQ_DESC(PMUCAL_WRITE, "GRP2_INTR_BID_ENABLE", 0x12870000, 0x0200, (0x1 << 1), (0x1 << 1), 0, 0, 0xffffffff, 0),
 	PMUCAL_SEQ_DESC(PMUCAL_CLEAR_PEND, "GRP1_INTR_BID_CLEAR", 0x12870000, 0x010c, (0x1 << 1), (0x1 << 1), 0x12870000, 0x0108, (0x1 << 1), (0x1 << 1) | (0x1 << 1)),
 	PMUCAL_SEQ_DESC(PMUCAL_CLEAR_PEND, "GRP1_INTR_BID_CLEAR", 0x12870000, 0x010c, (0x1 << 9), (0x1 << 9), 0x12870000, 0x0108, (0x1 << 9), (0x1 << 9) | (0x1 << 9)),
-	PMUCAL_SEQ_DESC(PMUCAL_WRITE, "CLUSTER0_CPU1_INT_EN", 0x12860000, 0x10c4, (0x1 << 3), (0x1 << 3), 0, 0, 0xffffffff, 0),
+//	PMUCAL_SEQ_DESC(PMUCAL_WRITE, "CLUSTER0_CPU1_INT_EN", 0x12860000, 0x10c4, (0x1 << 3), (0x1 << 3), 0, 0, 0xffffffff, 0),
 };
 
 struct pmucal_seq core01_status[] = {
