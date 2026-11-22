@@ -931,16 +931,6 @@ static int acpm_ipc_probe(struct platform_device *pdev)
 
 	acpm_ipc->irq = irq_of_parse_and_map(node, 0);
 
-	ret = devm_request_threaded_irq(&pdev->dev, acpm_ipc->irq, acpm_ipc_irq_handler,
-			acpm_ipc_irq_handler_thread,
-			IRQF_ONESHOT,
-			dev_name(&pdev->dev), acpm_ipc);
-
-	if (ret) {
-		dev_err(&pdev->dev, "failed to register acpm_ipc interrupt:%d\n", ret);
-		return ret;
-	}
-
 	res = platform_get_resource(pdev, IORESOURCE_MEM, 0);
 	acpm_ipc->intr = devm_ioremap_resource(&pdev->dev, res);
 	if (IS_ERR(acpm_ipc->intr))
@@ -977,6 +967,22 @@ static int acpm_ipc_probe(struct platform_device *pdev)
 
 		queue_delayed_work_on(0, update_log_wq, &acpm_debug->periodic_work,
 				msecs_to_jiffies(acpm_debug->period));
+	}
+
+	/*
+	 * Request the interrupt only after the registers, SRAM and channels
+	 * are set up: the APM firmware may already have an interrupt pending
+	 * (it does with the rev2 bootloader), and the handler dereferences
+	 * acpm_ipc->intr and the channel table.
+	 */
+	ret = devm_request_threaded_irq(&pdev->dev, acpm_ipc->irq, acpm_ipc_irq_handler,
+			acpm_ipc_irq_handler_thread,
+			IRQF_ONESHOT,
+			dev_name(&pdev->dev), acpm_ipc);
+
+	if (ret) {
+		dev_err(&pdev->dev, "failed to register acpm_ipc interrupt:%d\n", ret);
+		return ret;
 	}
 
 	dev_info(&pdev->dev, "acpm_ipc probe Done!\n");
