@@ -40,6 +40,9 @@
 /* For D-GPIO/D-TZPC */
 #define SMC_CMD_PREAPRE_PD_ONOFF	(0x82000410)
 
+/* For CPU power management: EL3 accepts C2 after CPUPM_ENABLE */
+#define SMC_CMD_CPUPM_ENABLE		(0x82000008)
+
 /* For FMP/SMU Ctrl */
 #define SMC_CMD_FMP_SECURITY		(0xC2001810)
 #define SMC_CMD_FMP_DISK_KEY_STORED	(0xC2001820)
