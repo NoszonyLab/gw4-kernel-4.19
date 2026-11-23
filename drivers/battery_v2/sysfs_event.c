@@ -83,6 +83,8 @@ static struct device_attribute sysfs_device_attrs[] = {
 	SYSFS_EVENT_ATTR(batt_misc_event),
 	SYSFS_EVENT_ATTR(batt_current_event),
 	SYSFS_EVENT_ATTR(batt_misc_test),
+	SYSFS_EVENT_ATTR(batt_full_capacity),
+	SYSFS_EVENT_ATTR(batt_full_capacity_hyst),
 };
 
 enum {
@@ -120,6 +122,8 @@ enum {
 	BATT_MISC_EVENT,
 	BATT_CURRENT_EVENT,
 	BATT_MISC_TEST,
+	BATT_FULL_CAPACITY,
+	BATT_FULL_CAPACITY_HYST,
 };
 
 enum battery_misc_test {
@@ -200,6 +204,14 @@ static ssize_t sysfs_event_show_attrs(struct device *dev,
 	case BATT_MISC_TEST:
 		i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n",
 			       battery->disable_temp_check);
+		break;
+	case BATT_FULL_CAPACITY:
+		i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n",
+			       battery->batt_full_capacity);
+		break;
+	case BATT_FULL_CAPACITY_HYST:
+		i += scnprintf(buf + i, PAGE_SIZE - i, "%d\n",
+			       battery->batt_full_capacity_hyst);
 		break;
 	default:
 		return -EINVAL;
@@ -401,6 +413,27 @@ static ssize_t sysfs_event_store_attrs(struct device *dev,
 			}
 		}
 	}
+		break;
+	case BATT_FULL_CAPACITY:
+		/* 0 and 100 turn the limit off; later drivers also accept a
+		 * word after the number, which is ignored here */
+		if (sscanf(buf, "%10d", &x) != 1 ||
+			x < 0 || x > 100 || (x > 0 && x < 50))
+			return -EINVAL;
+		pr_info("%s: batt_full_capacity %d -> %d\n", __func__,
+			battery->batt_full_capacity, x);
+		battery->batt_full_capacity = x;
+		__pm_stay_awake(battery->monitor_ws);
+		queue_delayed_work(battery->monitor_wqueue, &battery->monitor_work, 0);
+		break;
+	case BATT_FULL_CAPACITY_HYST:
+		if (sscanf(buf, "%10d", &x) != 1 || x < 1 || x > 20)
+			return -EINVAL;
+		pr_info("%s: batt_full_capacity_hyst %d -> %d\n", __func__,
+			battery->batt_full_capacity_hyst, x);
+		battery->batt_full_capacity_hyst = x;
+		__pm_stay_awake(battery->monitor_ws);
+		queue_delayed_work(battery->monitor_wqueue, &battery->monitor_work, 0);
 		break;
 	default:
 		return -EINVAL;
