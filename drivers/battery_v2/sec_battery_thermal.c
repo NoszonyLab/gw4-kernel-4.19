@@ -363,7 +363,9 @@ void sec_bat_thermal_check(struct sec_battery_info *battery)
 			battery->health = POWER_SUPPLY_HEALTH_GOOD;
 			break;
 		}
-		if ((battery->thermal_zone >= BAT_THERMAL_COOL3) && (battery->thermal_zone <= BAT_THERMAL_WARM)) {
+		/* the charge limit keeps the status at not charging */
+		if ((battery->thermal_zone >= BAT_THERMAL_COOL3) && (battery->thermal_zone <= BAT_THERMAL_WARM) &&
+			!(battery->misc_event & BATT_MISC_EVENT_FULL_CAPACITY)) {
 #if defined(CONFIG_ENABLE_FULL_BY_SOC)
 			if ((battery->capacity >= 100) || (battery->status == POWER_SUPPLY_STATUS_FULL))
 				sec_bat_set_charging_status(battery, POWER_SUPPLY_STATUS_FULL);
