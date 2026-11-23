@@ -46,6 +46,10 @@
 #include "../../../../misc/tui/stui_hal.h"
 #include "../../../../misc/tui/stui_core.h"
 #endif
+#if IS_ENABLED(CONFIG_EXYNOS_DECON_BOOT_SPLASH)
+#include <linux/vmalloc.h>
+#include <linux/zlib.h>
+#endif
 
 #if defined(CONFIG_SOC_S5E5515) && defined(CONFIG_ARM_EXYNOS_DEVFREQ)
 #include <dt-bindings/soc/samsung/s5e5515-devfreq.h>
@@ -3585,6 +3589,99 @@ static void decon_release_windows(struct decon_win *win)
 		framebuffer_release(win->fbinfo);
 }
 
+#if IS_ENABLED(CONFIG_EXYNOS_DECON_BOOT_SPLASH)
+static inline int decon_splash_clamp(int v)
+{
+	return v < 0 ? 0 : (v > 16 ? 16 : v);
+}
+
+/*
+ * Draws a power symbol (a ring open at the top and a vertical bar), light
+ * grey on black, into a 32 bpp buffer. Coordinates are in 1/16 pixel for a
+ * one pixel antialiased edge. All four bytes of a pixel get the same value,
+ * so the result does not depend on the channel order of the format.
+ */
+static void decon_boot_splash_draw(u32 *px, int w, int h)
+{
+	int s = min(w, h), cx = w / 2, cy = h / 2;
+	int r = s * 16 * 8 / 45;	/* ring radius */
+	int hw = s * 16 * 7 / 450;	/* half stroke width */
+	int gap = hw * 3;		/* clearance of the opening */
+	int yt = -(r + hw), yb = -(r / 5);	/* ends of the bar */
+	int x, y, X, Y, d, c, b, e, dy;
+
+	for (y = 0; y < h; y++) {
+		Y = (y - cy) * 16 + 8;
+		for (x = 0; x < w; x++, px++) {
+			X = (x - cx) * 16 + 8;
+			d = int_sqrt(X * X + Y * Y);
+			c = decon_splash_clamp(hw - abs(d - r) + 8);
+			if (c && Y < 0) {
+				/* distance to the 45 degree edge of the opening */
+				e = ((abs(X) + Y) * 181) >> 8;
+				c = c * decon_splash_clamp(e - gap + 8) / 16;
+			}
+			dy = Y < yt ? Y - yt : (Y > yb ? Y - yb : 0);
+			b = decon_splash_clamp(hw - (int)int_sqrt(X * X + dy * dy) + 8);
+			*px = (max(c, b) * 0xe0 / 16) * 0x01010101U;
+		}
+	}
+}
+
+/*
+ * An optional splash image replaces the power symbol: build.sh writes
+ * decon_boot_splash_image.h from a raw RGB565 file (BOOT_SPLASH), with
+ * DECON_SPLASH_IMAGE_W, DECON_SPLASH_IMAGE_H and the zlib-compressed
+ * pixels in decon_splash_image_z[]. Without the header, or if it does
+ * not decompress to exactly the panel size, the power symbol is drawn.
+ */
+#if __has_include("decon_boot_splash_image.h")
+#include "decon_boot_splash_image.h"
+#define DECON_SPLASH_HAVE_IMAGE
+#endif
+
+/* the framebuffer holds the RGB565 splash image instead of BGRA */
+static bool decon_splash_rgb565;
+
+static bool decon_boot_splash_image(void *vaddr, int w, int h)
+{
+#ifdef DECON_SPLASH_HAVE_IMAGE
+	size_t len = (size_t)w * h * 2;
+	struct z_stream_s s = { 0 };
+	void *buf;
+	int ret = Z_DATA_ERROR;
+
+	if (w != DECON_SPLASH_IMAGE_W || h != DECON_SPLASH_IMAGE_H) {
+		decon_warn("boot splash image is %dx%d, panel %dx%d\n",
+				DECON_SPLASH_IMAGE_W, DECON_SPLASH_IMAGE_H, w, h);
+		return false;
+	}
+	buf = vmalloc(len);
+	s.workspace = vmalloc(zlib_inflate_workspacesize());
+	if (buf && s.workspace) {
+		s.next_in = decon_splash_image_z;
+		s.avail_in = sizeof(decon_splash_image_z);
+		s.next_out = buf;
+		s.avail_out = len;
+		if (zlib_inflateInit(&s) == Z_OK) {
+			ret = zlib_inflate(&s, Z_FINISH);
+			zlib_inflateEnd(&s);
+		}
+	}
+	/* inflate into normal memory, then one copy into the framebuffer */
+	if (ret == Z_STREAM_END && s.total_out == len)
+		memcpy(vaddr, buf, len);
+	else
+		decon_warn("boot splash image does not decompress (%d)\n", ret);
+	vfree(s.workspace);
+	vfree(buf);
+	return ret == Z_STREAM_END && s.total_out == len;
+#else
+	return false;
+#endif
+}
+#endif
+
 static int decon_fb_alloc_memory(struct decon_device *decon, struct decon_win *win)
 {
 	struct exynos_panel_info *lcd_info = decon->lcd_info;
@@ -3637,6 +3734,14 @@ static int decon_fb_alloc_memory(struct decon_device *decon, struct decon_win *w
 			memset(vaddr + i + 3, 0, 1);
 		}
 	}
+#if IS_ENABLED(CONFIG_EXYNOS_DECON_BOOT_SPLASH)
+	decon_splash_rgb565 = decon_boot_splash_image(vaddr, lcd_info->xres,
+			lcd_info->yres);
+	if (!decon_splash_rgb565)
+		decon_boot_splash_draw(vaddr, lcd_info->xres, lcd_info->yres);
+	decon_info("boot splash: %s\n",
+			decon_splash_rgb565 ? "image" : "power symbol");
+#endif
 
 	fbi->screen_base = vaddr;
 
@@ -4229,8 +4334,25 @@ static int decon_initial_display(struct decon_device *decon, bool is_colormap)
 					decon->id, connected ? "connected" : "detached",
 					decon_get_bypass_cnt_global(decon->id));
 		}
+#if IS_ENABLED(CONFIG_EXYNOS_DECON_BOOT_SPLASH)
+		/*
+		 * The panel driver has just run the full init sequence (TE on,
+		 * sleep out), but the panel memory holds nothing: bootloader
+		 * rev2 blanks the panel before the kernel starts. Send the
+		 * framebuffer once, like the non-MCD path below does, so the
+		 * splash stays on the panel until the first frame of
+		 * SurfaceFlinger.
+		 */
+		if (connected > 0) {
+			decon_info("%s: boot splash\n", __func__);
+			goto boot_splash;
+		}
+#endif
 		goto decon_init_done;
 	}
+#endif
+#if IS_ENABLED(CONFIG_MCD_PANEL) && IS_ENABLED(CONFIG_EXYNOS_DECON_BOOT_SPLASH)
+boot_splash:
 #endif
 	memset(&win_regs, 0, sizeof(struct decon_window_regs));
 	win_regs.wincon = wincon(decon->dt.dft_win);
@@ -4256,6 +4378,10 @@ static int decon_initial_display(struct decon_device *decon, bool is_colormap)
 	memset(&config, 0, sizeof(struct decon_win_config));
 	config.dpp_parm.addr[0] = fbinfo->fix.smem_start;
 	config.format = DECON_PIXEL_FORMAT_BGRA_8888;
+#if IS_ENABLED(CONFIG_EXYNOS_DECON_BOOT_SPLASH)
+	if (decon_splash_rgb565)
+		config.format = DECON_PIXEL_FORMAT_RGB_565;
+#endif
 	config.src.w = fbinfo->var.xres;
 	config.src.h = fbinfo->var.yres;
 	config.src.f_w = fbinfo->var.xres;
@@ -4280,6 +4406,24 @@ static int decon_initial_display(struct decon_device *decon, bool is_colormap)
 	
 	decon_reg_set_window_control(decon->id, decon->dt.dft_win,
 			&win_regs, is_colormap);
+#if IS_ENABLED(CONFIG_EXYNOS_DECON_BOOT_SPLASH)
+	/*
+	 * Bootloader rev2 leaves other windows enabled (window 1 on
+	 * channel 1) with DMA addresses of its own buffer, programmed
+	 * while the DPU SysMMU was bypassed. They are not mapped in the
+	 * kernel's page table, so the frame below would fetch them and
+	 * fault (fatal SysMMU page fault). Only the default window, which
+	 * reads the mapped framebuffer, stays enabled. The first HWC frame
+	 * sets every window anyway.
+	 */
+	{
+		int win;
+
+		for (win = 0; win < decon->dt.max_win; win++)
+			if (win != decon->dt.dft_win)
+				decon_reg_set_win_enable(decon->id, win, 0);
+	}
+#endif
 
 	decon_reg_all_win_shadow_update_req(decon->id);
 	decon_to_psr_info(decon, &psr);
