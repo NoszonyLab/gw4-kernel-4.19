@@ -122,6 +122,7 @@
 #define BATT_MISC_EVENT_ABNORMAL_PAD			0x00200000
 #define BATT_MISC_EVENT_WIRELESS_MISALIGN		0x00400000
 #define BATT_MISC_EVENT_WIRELESS_INCOMPATIBLE	0x00800000
+#define BATT_MISC_EVENT_FULL_CAPACITY		0x01000000
 
 #define BATTERY_HEALTH_SHIFT	16
 enum misc_battery_health {
@@ -309,6 +310,10 @@ struct sec_battery_info {
 	bool factory_mode;
 	bool store_mode;
 	bool low_current_tct;
+
+	/* charge limit: stop at batt_full_capacity %, resume at limit - hyst */
+	int batt_full_capacity;
+	int batt_full_capacity_hyst;
 
 	int stability_test;
 	int eng_not_full_status;
