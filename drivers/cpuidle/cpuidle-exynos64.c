@@ -38,65 +38,52 @@
 /***************************************************************************
  *                           Cpuidle state handler                         *
  ***************************************************************************/
-static unsigned int prepare_idle(unsigned int cpu, int index)
+/*
+ * The order follows the 5.15 kernel, whose EL3 and APM firmware this
+ * kernel runs with: exynos_cpupm_idle_enter() (android_vh_cpu_idle_enter()
+ * in 5.15) configures PMUCAL to power down the core and enters the power
+ * modes before cpu_pm_enter(); exynos_cpupm_idle_exit()
+ * (android_vh_cpu_idle_exit()) leaves them and powers the core up in
+ * PMUCAL after cpu_pm_exit(). PSCI CPU_SUSPEND gets the plain power state
+ * of the cpuidle state (index 1: arm,psci-suspend-param, 0x00010000 for C2);
+ * the power modes add no bits to it.
+ */
+static int exynos_enter_idle(struct cpuidle_device *dev,
+				struct cpuidle_driver *drv, int index)
 {
-	unsigned int entry_state = 0;
+	int ret;
 
-	if (index > 0) {
-		cpu_pm_enter();
-		entry_state = exynos_cpu_pm_enter(cpu, index);
-	}
+	/* may lower index, e.g. to WFI while C2 is not allowed */
+	index = exynos_cpupm_idle_enter(dev, index);
 
-	cpuidle_profile_cpu_idle_enter(cpu, index);
+	cpuidle_profile_cpu_idle_enter(dev->cpu, index);
 
-	return entry_state;
-}
-
-static void post_idle(unsigned int cpu, int index, int fail)
-{
-	cpuidle_profile_cpu_idle_exit(cpu, index, fail);
-
-	if (!index)
-		return;
-
-	exynos_cpu_pm_exit(cpu, fail);
-	cpu_pm_exit();
-}
-
-static int enter_idle(unsigned int index)
-{
 	/*
 	 * idle state index 0 corresponds to wfi, should never be called
 	 * from the cpu_suspend operations
 	 */
 	if (!index) {
 		cpu_do_idle();
-		return 0;
+		ret = 0;
+	} else {
+		ret = cpu_pm_enter();
+		if (!ret) {
+			ret = arm_cpuidle_suspend(index);
+			cpu_pm_exit();
+		}
+		ret = ret ? -1 : index;
 	}
 
-	return arm_cpuidle_suspend(index);
-}
+	cpuidle_profile_cpu_idle_exit(dev->cpu, index, ret < 0);
 
-static int exynos_enter_idle(struct cpuidle_device *dev,
-				struct cpuidle_driver *drv, int index)
-{
-	int entry_state, ret = 0;
-
-	entry_state = prepare_idle(dev->cpu, index);
-
-	ret = enter_idle(entry_state);
-
-	post_idle(dev->cpu, index, ret);
+	exynos_cpupm_idle_exit(dev, ret);
 
 	/*
 	 * If cpu fail to enter idle, it should not update state usage
 	 * count. Driver have to return an error value to
 	 * cpuidle_enter_state().
 	 */
-	if (ret < 0)
-		return ret;
-	else
-		return index;
+	return ret;
 }
 
 /***************************************************************************
