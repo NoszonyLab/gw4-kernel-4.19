@@ -252,13 +252,20 @@ EXPORT_SYMBOL_GPL(acpm_get_early_wakeup_count);
 /*notify to flexpmu, it is SICD w MIF(is_dsu_cpd=0) or SICD wo MIF(is_dsu_cpd=1).*/
 u32 acpm_noti_dsu_cpd(bool is_dsu_cpd)
 {
+	if (!flexpmu_dbg_base)
+		return 0;
+
+	__raw_writel(is_dsu_cpd, flexpmu_dbg_base + (DATA_LINE * DID_MIF_ALWAYS_ON) + DATA_IDX);
 	return 0;
 }
 EXPORT_SYMBOL_GPL(acpm_noti_dsu_cpd);
 
 u32 acpm_get_dsu_cpd(void)
 {
-	return 0;
+	if (!flexpmu_dbg_base)
+		return 0;
+
+	return __raw_readl(flexpmu_dbg_base + (DATA_LINE * DID_MIF_ALWAYS_ON) + DATA_IDX);
 }
 EXPORT_SYMBOL_GPL(acpm_get_dsu_cpd);
 
