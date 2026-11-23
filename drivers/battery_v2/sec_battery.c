@@ -2066,6 +2066,87 @@ static void sec_bat_check_store_mode(struct sec_battery_info *battery)
 	}
 }
 
+/*
+ * Charge limit (batt_full_capacity), after the function of the same name in
+ * later Samsung battery drivers. With a limit between 1 and 99, charging
+ * stops when the capacity reaches the limit and resumes when it has fallen
+ * to limit - batt_full_capacity_hyst. 0 and 100 turn the limit off.
+ * Charging is stopped by a chgen vote for charger off and, on a wireless
+ * pad, by power hold mode, as at the end of a normal full charge; the
+ * watch then runs from the battery until charging resumes.
+ */
+static void sec_bat_recov_full_capacity(struct sec_battery_info *battery)
+{
+	sec_bat_set_misc_event(battery, 0, BATT_MISC_EVENT_FULL_CAPACITY);
+	sec_vote(battery->chgen_vote, VOTER_FULL_CAPACITY, false, 0);
+	sec_votef(VN_WPC_PHM, VOTER_FULL_CAPACITY, false, WPC_PHM_OFF);
+
+	if (battery->status == POWER_SUPPLY_STATUS_NOT_CHARGING &&
+		battery->health == POWER_SUPPLY_HEALTH_GOOD) {
+		if (battery->charging_mode == SEC_BATTERY_CHARGING_NONE)
+			battery->charging_mode = SEC_BATTERY_CHARGING_1ST;
+		sec_bat_set_charging_status(battery, POWER_SUPPLY_STATUS_CHARGING);
+	}
+}
+
+static void sec_bat_check_full_capacity(struct sec_battery_info *battery)
+{
+	int limit = battery->batt_full_capacity;
+	int rechg_capacity = limit - battery->batt_full_capacity_hyst;
+	bool limited = battery->misc_event & BATT_MISC_EVENT_FULL_CAPACITY;
+
+	if (limit <= 0 || limit >= 100 ||
+		battery->status == POWER_SUPPLY_STATUS_DISCHARGING ||
+		is_nocharge_type(battery->cable_type) ||
+		is_slate_mode(battery)) {
+		if (limited) {
+			pr_info("%s: limit off (%d), status(%s)\n", __func__,
+				limit, sb_get_bst_str(battery->status));
+			sec_bat_recov_full_capacity(battery);
+		}
+		return;
+	}
+
+	if (limited) {
+		if (battery->capacity <= rechg_capacity) {
+			pr_info("%s: start re-charging (%d <= %d)\n", __func__,
+				battery->capacity, rechg_capacity);
+			sec_bat_recov_full_capacity(battery);
+		} else if (battery->status != POWER_SUPPLY_STATUS_NOT_CHARGING) {
+			/* another path reported charging while the limit holds */
+			sec_bat_set_charging_status(battery,
+				POWER_SUPPLY_STATUS_NOT_CHARGING);
+		}
+		return;
+	}
+
+	if (battery->capacity < limit ||
+		(battery->status != POWER_SUPPLY_STATUS_CHARGING &&
+		battery->status != POWER_SUPPLY_STATUS_FULL))
+		return;
+
+	pr_info("%s: stop charging (%d >= %d)\n", __func__,
+		battery->capacity, limit);
+	sec_bat_set_misc_event(battery, BATT_MISC_EVENT_FULL_CAPACITY,
+		BATT_MISC_EVENT_FULL_CAPACITY);
+	if (is_wireless_type(battery->cable_type))
+		sec_votef(VN_WPC_PHM, VOTER_FULL_CAPACITY, true, WPC_PHM_ON);
+	sec_vote(battery->chgen_vote, VOTER_FULL_CAPACITY, true,
+		SEC_BAT_CHG_MODE_CHARGING_OFF);
+
+	/*
+	 * Coming from a finished full charge, hand over from its votes, so
+	 * that charging resumes at the recharge capacity and not only when
+	 * the full charge recharge condition is met.
+	 */
+	sec_vote(battery->topoff_vote, VOTER_FULL_CHARGE, false, 0);
+	sec_vote(battery->chgen_vote, VOTER_FULL_CHARGE, false, 0);
+	sec_votef(VN_WPC_PHM, VOTER_FULL_CHARGE, false, WPC_PHM_OFF);
+	battery->is_recharging = false;
+
+	sec_bat_set_charging_status(battery, POWER_SUPPLY_STATUS_NOT_CHARGING);
+}
+
 static void sec_bat_monitor_work(
 				struct work_struct *work)
 {
@@ -2133,6 +2214,9 @@ static void sec_bat_monitor_work(
 
 	/* time to full check */
 	sec_bat_calc_time_to_full(battery);
+
+	/* charge limit */
+	sec_bat_check_full_capacity(battery);
 
 	/* 0. test mode */
 	if (battery->test_mode) {
@@ -4164,6 +4248,8 @@ static int sec_battery_probe(struct platform_device *pdev)
 	battery->test_mode = 0;
 	battery->factory_mode = false;
 	battery->store_mode = false;
+	battery->batt_full_capacity = 100;
+	battery->batt_full_capacity_hyst = 2;
 
 	battery->safety_timer_set = true;
 	battery->stop_timer = false;
