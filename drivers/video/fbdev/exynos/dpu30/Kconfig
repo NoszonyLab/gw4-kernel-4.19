@@ -151,6 +151,18 @@ config EXYNOS_DPU_LEGACY
         bool "Support ystrace for DPU Regression Test"
         depends on EXYNOS_DPU30
         default n
+
+config EXYNOS_DECON_BOOT_SPLASH
+	bool "Show a boot splash when the panel is handed over blank"
+	depends on EXYNOS_DPU30 && MCD_PANEL
+	default y
+	help
+	  Bootloader rev2 (R870XXS2JZG3) hands the panel over in sleep-in
+	  without its logo, so the screen stays black until the first frame
+	  of SurfaceFlinger. With this option decon draws a power symbol into
+	  its framebuffer at probe and sends it to the panel once. An image
+	  given at build time (decon_boot_splash_image.h, zlib-compressed
+	  RGB565 of the panel size) is shown instead of the power symbol.
 endif
 
 
