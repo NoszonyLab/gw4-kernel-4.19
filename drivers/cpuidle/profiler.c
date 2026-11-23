@@ -501,7 +501,8 @@ cpuidle_profile_cpu_idle_register(struct cpuidle_driver *drv)
 	cpu_idle_state_count = state_count;
 }
 
-void __init
+/* not __init: called from the probe of the exynos-cpupm platform driver */
+void
 cpuidle_profile_group_idle_register(int id, const char *name)
 {
 	struct group_idle_state *state;
