@@ -41,20 +41,20 @@
 #if defined(CONFIG_SENSORS_SSP_WISE)
 #include "firmware/os_one_image_wise_tos.h"
 //#include "firmware/os_one_image_wise_rev00.h"
-#define SSP_FIRMWARE_REVISION_CHUB   	24101400
+#define SSP_FIRMWARE_REVISION_CHUB   	25030600
 //#define SSP_FIRMWARE_REVISION_CHUB_00   21020900
 #elif defined(CONFIG_SENSORS_SSP_FRESH)
 #include "firmware/os_one_image_fresh_tos.h"
-#define SSP_FIRMWARE_REVISION_CHUB   	24101400
-#define SSP_FIRMWARE_REVISION_CHUB_DUAL_HRM    24101400
+#define SSP_FIRMWARE_REVISION_CHUB   	25030600
+#define SSP_FIRMWARE_REVISION_CHUB_DUAL_HRM    25030600
 #elif defined(CONFIG_SENSORS_SSP_LUCKY)
 #include "firmware/os_one_image_lucky.h"
 #define SSP_FIRMWARE_REVISION_CHUB   	24051600
 //#define SSP_FIRMWARE_REVISION_CHUB_DUAL_HRM    24050700
 #elif defined(CONFIG_SENSORS_SSP_HEART)
 #include "firmware/os_one_image_heart.h"
-#define SSP_FIRMWARE_REVISION_CHUB   	24101400
-#define SSP_FIRMWARE_REVISION_CHUB_DUAL_HRM    24101400
+#define SSP_FIRMWARE_REVISION_CHUB   	25030600
+#define SSP_FIRMWARE_REVISION_CHUB_DUAL_HRM    25030600
 #else
 #include "firmware/os_one_image.h"
 //#define SSP_FIRMWARE_REVISION_CHUB   20121600

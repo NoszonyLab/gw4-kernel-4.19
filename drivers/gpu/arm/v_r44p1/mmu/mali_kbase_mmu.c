@@ -3726,6 +3726,8 @@ static void kbase_mmu_mark_non_movable(struct page *page)
 	if (!kbase_is_page_migration_enabled())
 		return;
 
+	lock_page(page);
+
 	page_md = kbase_page_private(page);
 
 	spin_lock(&page_md->migrate_lock);
@@ -3734,7 +3736,9 @@ static void kbase_mmu_mark_non_movable(struct page *page)
 	if (IS_PAGE_MOVABLE(page_md->status))
 		page_md->status = PAGE_MOVABLE_CLEAR(page_md->status);
 
+	__ClearPageMovable(page);
 	spin_unlock(&page_md->migrate_lock);
+	unlock_page(page);
 }
 
 int kbase_mmu_init(struct kbase_device *const kbdev,

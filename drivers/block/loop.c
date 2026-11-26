@@ -2012,7 +2012,8 @@ static void loop_handle_cmd(struct loop_cmd *cmd)
 	/* complete non-aio request */
 	if (!cmd->use_aio || ret) {
 		cmd->ret = ret ? -EIO : 0;
-		blk_mq_complete_request(rq);
+		if (!(READ_ONCE(rq->state) == MQ_RQ_COMPLETE))
+			blk_mq_complete_request(rq);
 	}
 }
 
