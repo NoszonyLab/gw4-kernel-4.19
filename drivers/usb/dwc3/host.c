@@ -197,6 +197,8 @@ void dwc3_host_exit(struct dwc3 *dwc)
 			  dev_name(dwc->dev));
 	phy_remove_lookup(dwc->usb3_generic_phy, "usb3-phy",
 			  dev_name(dwc->dev));
-	if (!dwc->dotg)
+	if (!dwc->dotg) {
 		platform_device_unregister(dwc->xhci);
+		dwc->xhci = NULL;
+	}
 }
