@@ -377,6 +377,14 @@ static int rmem_dma_device_init(struct reserved_mem *rmem, struct device *dev)
 	 * dma_init_reserved_memory() must still report success.
 	 */
 	if (dev) {
+		/*
+		 * of_platform_device_create_pdata() assigns the first
+		 * memory-region when it creates the device, and drivers assign
+		 * it again from their probe: the same pool for the same device
+		 * is not a conflict.
+		 */
+		if (dev->dma_mem == mem)
+			return 0;
 		ret = dma_assign_coherent_memory(dev, mem);
 		if (ret)
 			return ret;
@@ -387,10 +395,8 @@ static int rmem_dma_device_init(struct reserved_mem *rmem, struct device *dev)
 static void rmem_dma_device_release(struct reserved_mem *rmem,
 				    struct device *dev)
 {
-	if (dev) {
+	if (dev)
 		dev->dma_mem = NULL;
-		dev->dma_mem = NULL;
-	}
 }
 
 static const struct reserved_mem_ops rmem_dma_ops = {
