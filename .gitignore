@@ -34,6 +34,7 @@
 *.o.*
 *.order
 *.patch
+*.pyc
 *.s
 *.so
 *.so.dbg
