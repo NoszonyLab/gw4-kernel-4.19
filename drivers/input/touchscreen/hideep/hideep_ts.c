@@ -2452,6 +2452,26 @@ static void hideep_init_ic(struct hideep_t *ts)
 
 }
 
+/*
+ * The wake setting of the touch IRQ is switched in several places (device
+ * start and stop, low power mode enter and exit) that do not always come in
+ * pairs: the stop after a low power mode exit disables it once more than it
+ * was enabled. Count the enables, so that a disable never goes below zero.
+ */
+static void hideep_set_irq_wake(struct hideep_t *ts, bool on)
+{
+	if (!device_may_wakeup(&ts->client->dev))
+		return;
+
+	if (on) {
+		if (!enable_irq_wake(ts->client->irq))
+			ts->irq_wake_depth++;
+	} else if (ts->irq_wake_depth) {
+		if (!disable_irq_wake(ts->client->irq))
+			ts->irq_wake_depth--;
+	}
+}
+
 int hideep_set_lowpowermode(struct hideep_t *ts, u8 mode)
 {
 	int ret = 0;
@@ -2462,13 +2482,7 @@ int hideep_set_lowpowermode(struct hideep_t *ts, u8 mode)
 	input_err(true, &ts->client->dev, "%s: %s\n", __func__,
 			mode == TO_LOWPOWER_MODE ? "ENTER" : "EXIT");
 
-	if (mode == TO_LOWPOWER_MODE) {
-		if (device_may_wakeup(&ts->client->dev))
-			enable_irq_wake(ts->client->irq);
-	} else {
-		if (device_may_wakeup(&ts->client->dev))
-			disable_irq_wake(ts->client->irq);
-	}
+	hideep_set_irq_wake(ts, mode == TO_LOWPOWER_MODE);
 
 	if (ts->power_status == SEC_INPUT_STATE_LPM) {
 		ts->hideep_api->reset_ic(ts);
@@ -2588,8 +2602,7 @@ int hideep_start_device(struct hideep_t *ts)
 	}
 
 	enable_irq(ts->client->irq);
-	if (device_may_wakeup(&ts->client->dev))
-		enable_irq_wake(ts->client->irq);
+	hideep_set_irq_wake(ts, true);
 out:
 	return 0;
 }
@@ -2604,8 +2617,7 @@ int hideep_stop_device(struct hideep_t *ts)
 	}
 
 	disable_irq(ts->client->irq);
-	if (device_may_wakeup(&ts->client->dev))
-		disable_irq_wake(ts->client->irq);
+	hideep_set_irq_wake(ts, false);
 
 
 	hideep_release_all_finger(ts);
