@@ -454,6 +454,7 @@ struct hideep_t {
 	u8 wireless_charger_mode;
 	u8 charger_mode;
 	volatile int power_status;
+	unsigned int irq_wake_depth;
 	bool probe_done;
 	bool info_work_done;
 	s16 *proc_data;
