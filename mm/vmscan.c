@@ -4263,6 +4263,14 @@ static int get_swappiness(struct lruvec *lruvec)
 
 	VM_BUG_ON(swappiness > 200U);
 
+	/*
+	 * Like get_scan_count() does for the active/inactive lists, keep
+	 * kswapd away from anon pages while memory boosting is requested and
+	 * there is enough page cache left to reclaim.
+	 */
+	if (current_is_kswapd() && need_memory_boosting() && !is_too_low_file())
+		return 0;
+
 	return swappiness;
 }
 
