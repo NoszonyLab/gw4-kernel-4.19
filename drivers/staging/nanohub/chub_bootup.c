@@ -58,7 +58,6 @@ static DEFINE_MUTEX(chub_err_mutex);
 
 #define CHUB_BOOTUP_TIME_MS (3000)
 
-extern int dbg_snapshot_expire_watchdog(void);
 
 static void contexthub_reset_token(struct contexthub_ipc_info *chub)
 {

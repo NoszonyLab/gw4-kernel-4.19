@@ -15,6 +15,8 @@
 #define DEBUG_SNAPSHOT_H
 
 #include <dt-bindings/soc/samsung/debug-snapshot-def.h>
+#include <linux/types.h>
+#include <asm/barrier.h>
 #if IS_ENABLED(CONFIG_DEBUG_SNAPSHOT)
 #include <linux/sched/clock.h>
 

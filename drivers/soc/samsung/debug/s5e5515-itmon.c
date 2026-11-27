@@ -20,6 +20,7 @@
 #include <linux/delay.h>
 #include <linux/pm_domain.h>
 #include <linux/printk.h>
+#include <linux/sched/clock.h>
 #include <soc/samsung/exynos-itmon.h>
 #include <soc/samsung/debug-snapshot.h>
 #include <linux/sec_debug.h>

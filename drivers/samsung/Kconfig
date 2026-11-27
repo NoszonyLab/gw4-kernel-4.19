@@ -37,7 +37,7 @@ config SEC_PARAM
 
 config SEC_BOOTSTAT
 	tristate "Enable TN Bootstat logging"
-	depends on SEC_EXT
+	depends on SEC_EXT && DEBUG_SNAPSHOT
 	default y
 	help
 	  This adds support for Samsung boot-stat
