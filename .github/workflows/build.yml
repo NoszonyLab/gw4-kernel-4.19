@@ -90,25 +90,42 @@ jobs:
 
       - name: Package
         if: github.ref_name != 'main'
+        env:
+          AK3: 41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1
         run: |
           set -euo pipefail
-          pkg=/tmp/pkg/${GITHUB_REF_NAME//\//-}
-          mkdir -p "$pkg/modules"
-          cp /tmp/out/arch/arm64/boot/Image /tmp/out/System.map "$pkg/"
+          model=R${GITHUB_REF_NAME:1:3}
+          pkg=/tmp/pkg
+          mkdir -p "$pkg/kmod"
+          curl -sSfL --retry 3 "https://codeload.github.com/osm0sis/AnyKernel3/tar.gz/$AK3" \
+              | tar xz --strip-components=1 -C "$pkg"
+          rm -rf "$pkg"/{.github,README.md,modules,patch,ramdisk}
+          sed "s/@MODEL@/$model/g; s/@VERSION@/${GITHUB_REF_NAME//\//-}/g" \
+              .github/anykernel/anykernel.sh > "$pkg/anykernel.sh"
+          # Magisk's DEFEX hexpatch, as in gw4-oneui6-downgrade
+          python3 - /tmp/out/arch/arm64/boot/Image "$pkg/Image" <<'PY'
+          import sys
+          src, dst = sys.argv[1:]
+          old, new = bytes.fromhex("821B8012"), bytes.fromhex("E2FF8F12")
+          data = open(src, "rb").read()
+          if data.count(old) != 1:
+              sys.exit("DEFEX pattern not found exactly once")
+          open(dst, "wb").write(data.replace(old, new))
+          PY
+          strip=/opt/tc/aarch64-linux-android-4.9/bin/aarch64-linux-android-strip
+          "$strip" --strip-debug -o "$pkg/kmod/ifxdhd.ko" /tmp/out/drivers/net/wireless/infineon/ifxdhd/ifxdhd.ko
+          "$strip" --strip-debug -o "$pkg/kmod/lcd.ko" /tmp/out/drivers/video/backlight/lcd.ko
           cp /tmp/out/.config "$pkg/config"
-          cp COPYING "$pkg/"
+          cp COPYING "$pkg/COPYING"
           echo "https://github.com/$GITHUB_REPOSITORY/tree/$GITHUB_SHA" > "$pkg/SOURCE"
-          find /tmp/out -name '*.ko' ! -name kheaders.ko -exec cp -t "$pkg/modules" {} +
-          /opt/tc/aarch64-linux-android-4.9/bin/aarch64-linux-android-strip --strip-debug "$pkg"/modules/*.ko
-          cd /tmp/pkg
-          zip -qr kernel.zip "$(basename "$pkg")"
-          ls -lR /tmp/pkg
+          (cd "$pkg" && zip -qr9 /tmp/kernel.zip .)
+          ls -l /tmp/kernel.zip
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.ref_name != 'main'
         with:
           name: kernel
-          path: /tmp/pkg/kernel.zip
+          path: /tmp/kernel.zip
           if-no-files-found: error
 
   release:
@@ -131,4 +148,4 @@ jobs:
           sha256sum "gw4-kernel-$GITHUB_REF_NAME.zip" > SHA256SUMS
           gh release create "$GITHUB_REF_NAME" "gw4-kernel-$GITHUB_REF_NAME.zip" SHA256SUMS \
               --repo "$GITHUB_REPOSITORY" --verify-tag --title "$GITHUB_REF_NAME" \
-              --notes "Kernel image and modules for bootloader rev2 (One UI 8 Watch). Not a flashable boot image; build one with [gw4-oneui6-downgrade](https://github.com/NoszonyLab/gw4-oneui6-downgrade)."
+              --notes "AnyKernel3 zip for a watch that already runs One UI 6 from [gw4-oneui6-downgrade](https://github.com/NoszonyLab/gw4-oneui6-downgrade), on bootloader rev2. See the README for how to install it."
