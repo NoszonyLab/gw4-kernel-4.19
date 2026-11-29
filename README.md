@@ -38,7 +38,7 @@ kmake olddefconfig
 kmake -j"$(nproc)"
 ```
 
-[gw4-oneui6-downgrade](https://github.com/jmcjm/gw4-oneui6-downgrade) does this in a container and builds
+[gw4-oneui6-downgrade](https://github.com/NoszonyLab/gw4-oneui6-downgrade) does this in a container and builds
 the boot image.
 
 ## License
