@@ -30,6 +30,7 @@
 #include <linux/io.h>
 #include <linux/ioport.h>
 #include <linux/platform_device.h>
+#include <linux/sizes.h>
 #include <linux/slab.h>
 #include <linux/compiler.h>
 #include <linux/pstore_ram.h>
@@ -719,6 +720,18 @@ static int ramoops_parse_dt(struct platform_device *pdev,
 	parse_size("flags", pdata->flags);
 
 #undef parse_size
+
+	/*
+	 * Samsung's device trees give the whole region to pmsg. Keep half of
+	 * it for what a crash leaves: the console and two oops records.
+	 */
+	if (!pdata->record_size && !pdata->console_size &&
+	    !pdata->ftrace_size && pdata->pmsg_size == pdata->mem_size &&
+	    pdata->mem_size >= SZ_128K) {
+		pdata->pmsg_size = pdata->mem_size / 2;
+		pdata->console_size = pdata->mem_size / 4;
+		pdata->record_size = pdata->mem_size / 8;
+	}
 
 	return 0;
 }
