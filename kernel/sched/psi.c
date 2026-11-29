@@ -1121,10 +1121,12 @@ static void psi_trigger_destroy(struct kref *ref)
 		return;
 
 	/*
-	 * Wakeup waiters to stop polling. Can happen if cgroup is deleted
-	 * from under a polling process.
+	 * Wakeup waiters to stop polling and clear the queue, which goes away
+	 * with the trigger: an epoll instance would keep its entry on it. Can
+	 * happen if cgroup is deleted from under a polling process, or if the
+	 * trigger is replaced.
 	 */
-	wake_up_interruptible(&t->event_wait);
+	wake_up_pollfree(&t->event_wait);
 
 	mutex_lock(&group->trigger_lock);
 
