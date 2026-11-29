@@ -16,6 +16,22 @@ rev1.**
 
 The `samsung/*` tags are the unmodified Samsung releases.
 
+## Installing
+
+The releases are [AnyKernel3](https://github.com/osm0sis/AnyKernel3) zips. They replace the kernel and
+its modules on a watch that already runs One UI 6 from
+[gw4-oneui6-downgrade](https://github.com/NoszonyLab/gw4-oneui6-downgrade); Magisk and the rest of `boot`
+stay. From Android, with root:
+
+```bash
+adb push gw4-kernel-r870-bl2-*.zip /data/local/tmp/kernel.zip
+adb shell "su -c 'cd /data/local/tmp && unzip -p kernel.zip META-INF/com/google/android/update-binary > ak3.sh && AKHOME=/data/local/tmp/anykernel sh ak3.sh 3 1 /data/local/tmp/kernel.zip'"
+adb reboot
+```
+
+The old image is kept in `/data/local/tmp/boot-before-kernel.img`. Copy it to the computer before
+rebooting.
+
 ## Building
 
 Needs AOSP clang `r383902` and `aarch64-linux-android-4.9` binutils.
