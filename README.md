@@ -9,7 +9,7 @@ Linux 4.19 for the Samsung Galaxy Watch4 (Exynos W920): Samsung's 4.19.151 sourc
 |---|---|---|
 | `main` | | Samsung source, CIP and the fixes the merge needed |
 | `r870-bl2` | SM-R870 (44 mm) | `main`, the SM-R870 device tree and defconfig, the bootloader rev2 patches, a charge limit, a boot splash, multigenerational LRU |
-| `r860-bl2` | SM-R860 (40 mm) | `main`, the bootloader rev2 patches, a charge limit, a boot splash; **not booted yet** |
+| `r860-bl2` | SM-R860 (40 mm) | `main`, the bootloader rev2 patches, a charge limit, a boot splash |
 
 The `-bl2` branches are for bootloader rev2, the one that comes with One UI 8 Watch. **Do not flash them
 on bootloader rev1.**
