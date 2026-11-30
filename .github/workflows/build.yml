@@ -1,11 +1,11 @@
 name: Build
 
 # Pushes to a -bl2 branch keep the build as an artifact; a tag such as
-# r870-bl2-20261129.1 publishes it as a release. main is only compiled.
+# r870-android-bl2-20261129.1 publishes it as a release. main is only compiled.
 on:
   push:
-    branches: [main, r870-bl2, r860-bl2]
-    tags: ['r870-bl2-*', 'r860-bl2-*']
+    branches: [main, r870-android-bl2, r860-android-bl2, r870-asteroid-bl2]
+    tags: ['r870-android-bl2-*', 'r860-android-bl2-*', 'r870-asteroid-bl2-*']
     paths-ignore: ['**.md']
   workflow_dispatch:
 
@@ -72,7 +72,7 @@ jobs:
         run: |
           set -euo pipefail
           case $GITHUB_REF_NAME in
-              r870-bl2*) defconfig=exynos5515-freshbl_defconfig ;;
+              r870-*) defconfig=exynos5515-freshbl_defconfig ;;
               *) defconfig=exynos5515-freshbs_defconfig ;;
           esac
           kmake() {
@@ -146,6 +146,9 @@ jobs:
           set -euo pipefail
           mv kernel.zip "gw4-kernel-$GITHUB_REF_NAME.zip"
           sha256sum "gw4-kernel-$GITHUB_REF_NAME.zip" > SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" "gw4-kernel-$GITHUB_REF_NAME.zip" SHA256SUMS \
+          # the latest release is one for One UI
+          opts=()
+          case $GITHUB_REF_NAME in *-asteroid-*) opts=(--latest=false) ;; esac
+          gh release create "$GITHUB_REF_NAME" "gw4-kernel-$GITHUB_REF_NAME.zip" SHA256SUMS "${opts[@]}" \
               --repo "$GITHUB_REPOSITORY" --verify-tag --title "$GITHUB_REF_NAME" \
-              --notes "AnyKernel3 zip for a watch that already runs One UI 6 from [gw4-oneui6-downgrade](https://github.com/NoszonyLab/gw4-oneui6-downgrade), on bootloader rev2. See the README for how to install it."
+              --notes "AnyKernel3 zip for a watch that already runs One UI 6 from [gw4-oneui6-downgrade](https://github.com/NoszonyLab/gw4-oneui6-downgrade), on bootloader rev2. The android kernels are for One UI only, the asteroid kernel is for AsteroidOS next to One UI. See the README for how to install it."

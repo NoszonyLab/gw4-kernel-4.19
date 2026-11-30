@@ -8,8 +8,12 @@ Linux 4.19 for the Samsung Galaxy Watch4 (Exynos W920): Samsung's 4.19.151 sourc
 | Branch | Contents |
 |---|---|
 | `main` | Samsung source, CIP, the bootloader rev2 patches, a charge limit, a boot splash, multigenerational LRU |
-| `r870-bl2` | `main` and the SM-R870 (44 mm) device tree and defconfig |
-| `r860-bl2` | `main` and the SM-R860 (40 mm) defconfig |
+| `r870-android-bl2` | `main` and the SM-R870 (44 mm) device tree and defconfig: for One UI |
+| `r860-android-bl2` | `main` and the SM-R860 (40 mm) defconfig: for One UI |
+| `r870-asteroid-bl2` | `r870-android-bl2` and what AsteroidOS needs: for AsteroidOS next to One UI |
+
+The boot partition holds one kernel for all systems on the watch, so `r870-asteroid-bl2` also runs One UI.
+With One UI alone use `r870-android-bl2`.
 
 Bootloader rev2 is the one that comes with One UI 8 Watch. **Do not flash these kernels on bootloader
 rev1.**
@@ -24,7 +28,7 @@ its modules on a watch that already runs One UI 6 from
 stay. From Android, with root:
 
 ```bash
-adb push gw4-kernel-r870-bl2-*.zip /data/local/tmp/kernel.zip
+adb push gw4-kernel-r870-android-bl2-*.zip /data/local/tmp/kernel.zip
 adb shell "su -c 'cd /data/local/tmp && unzip -p kernel.zip META-INF/com/google/android/update-binary > ak3.sh && AKHOME=/data/local/tmp/anykernel sh ak3.sh 3 1 /data/local/tmp/kernel.zip'"
 adb reboot
 ```
